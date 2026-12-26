@@ -2,4 +2,5 @@
   <Project Path="SyncTask/SyncTask.csproj">
     <Deploy Solution="Debug|*" />
   </Project>
+  <Project Path="SyncTask.Tests/SyncTask.Tests.csproj" />
 </Solution>

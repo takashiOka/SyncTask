@@ -19,6 +19,7 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
   - 月次の勤務サマリー表示
   - 勤怠データの集計と平日/休日判定
   - 出退勤・労働時間の手動修正に対応
+  - 出勤簿の提出状況の記録と Windows 通知、Gmail リマインダー
 - Excel 出力
   - 勤怠データを Excel として出力・保存
 - メール作成支援
@@ -65,6 +66,26 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
 
 これにより、アプリを再起動しても入力した日次ログや Redmine 設定を保持できます。
 
+出勤簿の提出状況とリマインダーの送信履歴は、同じフォルダーの `attendance_reminders.db3` に保存します。
+
+## 出勤簿の提出通知
+
+- MSIX 版を一度起動すると、以降は Windows ログイン時に起動します。Windows のスタートアップ設定で無効化できます。
+- ウィンドウを閉じると通知領域に常駐します。通知領域のアイコンをダブルクリックすると画面を開き、右クリックメニューから終了できます。終了中は通知・メールは動作しません。
+- 利用開始月から、毎月21日以降に未提出の対象月を通知します。ログイン時に確認し、その後も未提出なら約1時間ごとに通知します。月をまたいでも未提出分は残ります。利用開始前の月は自動では追加されません。
+- 実際に提出したら、出勤簿画面で対象月を選び「提出済みにする」を押してください。Excel の生成・保存では提出済みになりません。誤って操作した場合は「未提出に戻す」で取り消せます。
+- 23日以降も未提出なら、設定した Gmail アドレスから同じアドレスへ対象月ごとにメールを1通送ります。PC がオフラインや停止中の場合は、起動・接続後に再確認します。通知が表示されない場合は Windows の通知設定や集中モードも確認してください。
+
+### Gmail の設定
+
+1. Google アカウントで2段階認証を有効にし、Gmail 用のアプリパスワードを作成します。アカウントや組織のポリシーによっては利用できません。
+2. SyncTask の「提出通知設定」に自分の `@gmail.com` アドレスとアプリパスワードを入力して保存します。通常の Google パスワードは入力しないでください。
+3. アプリパスワードは Windows のセキュアストレージに保存されます。アドレスを変更する際は、新しいアカウントのアプリパスワードも入力してください。
+
+送信エラーは画面に表示し、約1時間後に再試行します。通信が送信直後に切れた場合などは、Gmail が受信済みでも再試行により重複する可能性があります。アプリ終了などで送信結果が不明になった場合は、自動再送を停止します。Gmail の送信済みメールを確認し、出勤簿画面で再送を許可してください。
+
+自動起動の状態は「提出通知設定」で確認できます。Windows や組織のポリシーで無効にされている場合は、Windows の設定を確認してください。
+
 ### 外部連携
 
 - Redmine API
@@ -76,7 +97,7 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
 
 ## 技術スタック
 
-- .NET 10
+- .NET 11
 - .NET MAUI
 - Blazor Hybrid
 - SQLite.NET
@@ -88,7 +109,8 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
 ### 必須
 
 - Windows 10 / 11
-- .NET SDK 10.x
+- .NET SDK 11.x
+- .NET 11 Windows Desktop Runtime（自己完結形式で配布しない場合）
 - Visual Studio 2022
   - .NET MAUI ワークロード
   - Windows デスクトップ開発ワークロード
@@ -125,7 +147,7 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
 5. アプリを実行します。
 
    ```bash
-   dotnet build SyncTask/SyncTask.csproj -f net10.0-windows10.0.19041.0
+   dotnet build SyncTask/SyncTask.csproj -f net11.0-windows10.0.19041.0
    ```
 
    もしくは、Visual Studio の F5 で起動します。
@@ -135,8 +157,8 @@ SyncTask は、勤務時間の入力、Redmine への実工数登録、勤怠集
 ### Windows での実行
 
 ```bash
-dotnet build SyncTask/SyncTask.csproj -f net10.0-windows10.0.19041.0
-dotnet run --project SyncTask/SyncTask.csproj -f net10.0-windows10.0.19041.0
+dotnet build SyncTask/SyncTask.csproj -f net11.0-windows10.0.19041.0
+dotnet run --project SyncTask/SyncTask.csproj -f net11.0-windows10.0.19041.0
 ```
 
 ### Visual Studio での実行
@@ -190,6 +212,7 @@ SyncTask/
 - 現在のプロジェクト設定は Windows を主対象にしています。
 - iOS / Android / Mac Catalyst のターゲット定義は含まれていますが、実際の開発と検証は Windows 環境で行う前提です。
 - ローカルデータは SQLite に保存されるため、バックアップや初期化が必要な場合は `user_data.db3` を管理してください。
+- 通知ロジックのテストは `dotnet test SyncTask.Tests/SyncTask.Tests.csproj` で実行します。
 
 ## ライセンス
 

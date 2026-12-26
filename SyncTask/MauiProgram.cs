@@ -17,6 +17,9 @@ namespace SyncTask
 
             builder.Services.AddMauiBlazorWebView();
             builder.Services.AddSingleton<DailyLogService>();
+            builder.Services.AddSingleton<IGmailReminderSender, GmailReminderSender>();
+            builder.Services.AddSingleton<AttendanceReminderService>();
+            builder.Services.AddSingleton<AttendanceReminderHost>();
             builder.Services.AddSingleton<HttpClient>();
             builder.Services.AddSingleton<RedmineService>();
             builder.Services.AddSingleton<AttendanceExcelService>();
