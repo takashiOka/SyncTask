@@ -14,6 +14,7 @@ public partial class Attendance
     [Inject] private AttendanceExcelService ExcelService { get; set; } = default!;
     [Inject] private IFileSaveService FileSaveService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    [Inject] private AttendanceReminderService ReminderService { get; set; } = default!;
 
     private AttendanceMonthlyReport report = new(
         new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
@@ -29,10 +30,10 @@ public partial class Attendance
     private List<ProjectHourEntry> projectHours = [];
     private bool isLoadingRedmine;
     private bool isGenerating;
-    private bool isReminderDismissed;
-    private const string ReminderLocalStorageKey = "attendance_reminder_dismissed_month";
+    private AttendanceSubmission? submission;
 
-    private bool ShowReminder => !isReminderDismissed && DateTime.Today.Day >= 21;
+    private bool ShowReminder => submission?.Submitted != true
+        && DateTime.Today >= targetMonth.AddDays(20);
 
     private string TargetMonthInput => targetMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     private string PeriodLabel => $"{report.TargetMonth:yyyy年M月} 締め ({report.PeriodStartDate:MM/dd} ～ {report.PeriodEndDate:MM/dd})";
@@ -41,10 +42,6 @@ public partial class Attendance
 
     protected override async Task OnInitializedAsync()
     {
-        var dismissedMonth = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", ReminderLocalStorageKey);
-        var currentMonth = DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        isReminderDismissed = dismissedMonth == currentMonth;
-
         await LoadReportAsync();
     }
 
@@ -67,6 +64,7 @@ public partial class Attendance
     private async Task LoadReportAsync()
     {
         report = await DailyLogService.GetAttendanceMonthlyReportAsync(targetMonth);
+        submission = await ReminderService.GetAsync(targetMonth);
         editableDays = [.. report.Days.Select(day => new AttendanceEditableRow
         {
             Date = day.Date,
@@ -247,11 +245,32 @@ public partial class Attendance
         return hours == 0 ? string.Empty : hours.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
-    private async Task DismissReminder()
+    private async Task ToggleSubmittedAsync()
     {
-        isReminderDismissed = true;
-        var currentMonth = DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        await JSRuntime.InvokeVoidAsync("localStorage.setItem", ReminderLocalStorageKey, currentMonth);
+        try
+        {
+            await ReminderService.SetSubmittedAsync(targetMonth, submission?.Submitted != true);
+            submission = await ReminderService.GetAsync(targetMonth);
+            statusMessage = submission?.Submitted == true ? "提出済みにしました。" : "未提出に戻しました。";
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"提出状態を保存できませんでした: {ex.Message}";
+        }
+    }
+
+    private async Task AllowMailRetryAsync()
+    {
+        try
+        {
+            await ReminderService.AllowMailRetryAsync(targetMonth);
+            submission = await ReminderService.GetAsync(targetMonth);
+            statusMessage = "メールの再送を許可しました。";
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"メールの再送を許可できませんでした: {ex.Message}";
+        }
     }
 
     private async Task GenerateExcelAsync()

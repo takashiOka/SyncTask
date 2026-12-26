@@ -20,11 +20,30 @@
         <div class="attendance-reminder glass-card">
             <span class="attendance-reminder__icon">🔔</span>
             <span class="attendance-reminder__text">
-                今月は21日を過ぎています。<strong>出勤簿の出力</strong>をお忘れなく！
+                @targetMonth.ToString("yyyy年M月") の出勤簿が未提出です。提出後に「提出済みにする」を押してください。
             </span>
-            <button class="attendance-reminder__close" @onclick="DismissReminder" title="閉じる">×</button>
         </div>
     }
+
+    <div class="daily-status glass-card">
+        提出状態：@(submission?.Submitted == true ? "提出済み" : "未提出")
+        <button class="btn btn--ghost" @onclick="ToggleSubmittedAsync">
+            @(submission?.Submitted == true ? "未提出に戻す" : "提出済みにする")
+        </button>
+        @if (submission?.MailSentUtc is not null)
+        {
+            <span>メール送信済み</span>
+        }
+        else if (submission?.MailError is not null)
+        {
+            <span>@submission.MailError</span>
+        }
+        else if (submission?.MailAttemptUtc is not null)
+        {
+            <span>メールの送信結果を確認できません。Gmailの送信済みメールを確認してください。</span>
+            <button class="btn btn--ghost" @onclick="AllowMailRetryAsync">未送信を確認して再送を許可</button>
+        }
+    </div>
 
     @if (!string.IsNullOrWhiteSpace(statusMessage))
     {

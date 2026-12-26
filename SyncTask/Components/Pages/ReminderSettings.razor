@@ -1,0 +1,98 @@
+@page "/reminder-settings"
+@using Windows.ApplicationModel
+@inject AttendanceReminderService ReminderService
+
+<div class="daily-page">
+    <section class="daily-page__hero glass-card">
+        <div>
+            <h1>提出通知設定</h1>
+            <p class="daily-page__subtitle">21日から通知、23日から未提出の場合にGmailを送信します</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <div class="daily-status glass-card">@statusMessage</div>
+    }
+
+    <section class="daily-card glass-card">
+        <h2>Gmail</h2>
+        <p>自分宛てに送信します。Googleの2段階認証を有効にし、アプリパスワードを作成してください。</p>
+        <div class="daily-log__entry daily-log__entry--redmine-fields">
+            <label for="gmail-address">Gmailアドレス</label>
+            <input id="gmail-address" type="email" @bind="email" autocomplete="off" />
+        </div>
+        <div class="daily-log__entry daily-log__entry--redmine-fields">
+            <label for="gmail-password">アプリパスワード（変更しない場合は空欄）</label>
+            <input id="gmail-password" type="password" @bind="password" autocomplete="new-password" />
+        </div>
+        <button class="btn btn--primary" @onclick="SaveAsync">Gmail設定を保存</button>
+    </section>
+
+    <section class="daily-card glass-card">
+        <h2>Windowsログイン時の起動</h2>
+        <p>@startupStatus</p>
+        <p>ウィンドウを閉じても通知領域に常駐します。終了するには通知領域のSyncTaskを右クリックしてください。</p>
+        <button class="btn btn--ghost" @onclick="EnableStartupAsync">自動起動を有効にする</button>
+    </section>
+</div>
+
+@code {
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string? statusMessage;
+    private string startupStatus = "自動起動の状態を確認中です。";
+
+    protected override async Task OnInitializedAsync()
+    {
+        email = ReminderService.Email;
+        await RefreshStartupAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await ReminderService.SaveEmailAsync(email, password);
+            password = string.Empty;
+            statusMessage = "Gmail設定を保存しました。";
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"Gmail設定を保存できませんでした: {ex.Message}";
+        }
+    }
+
+    private async Task RefreshStartupAsync()
+    {
+        try
+        {
+            var task = await StartupTask.GetAsync("SyncTaskStartup");
+            startupStatus = task.State switch
+            {
+                StartupTaskState.Enabled => "自動起動は有効です。",
+                StartupTaskState.DisabledByUser => "Windowsの設定で自動起動が無効です。設定またはタスクマネージャーから有効にしてください。",
+                StartupTaskState.DisabledByPolicy => "組織のポリシーにより自動起動が無効です。",
+                _ => "自動起動は無効です。"
+            };
+        }
+        catch (Exception ex)
+        {
+            startupStatus = $"自動起動の状態を取得できませんでした: {ex.Message}";
+        }
+    }
+
+    private async Task EnableStartupAsync()
+    {
+        try
+        {
+            var task = await StartupTask.GetAsync("SyncTaskStartup");
+            await task.RequestEnableAsync();
+            await RefreshStartupAsync();
+        }
+        catch (Exception ex)
+        {
+            startupStatus = $"自動起動を有効にできませんでした: {ex.Message}";
+        }
+    }
+}
